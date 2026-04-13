@@ -75,19 +75,38 @@
   }
   .section .subtitle { color: var(--text-dim); margin-bottom: 24px; font-size: 0.95rem; }
 
-  /* FLASHCARD */
-  .flashcard-container {
-    perspective: 1000px;
+  /* FLASHCARD DECK */
+  .deck-container {
+    position: relative;
     width: 100%; max-width: 600px; margin: 0 auto 24px;
-    height: 320px; cursor: pointer;
+    height: 360px;
+    perspective: 1200px;
   }
-  .flashcard {
-    position: relative; width: 100%; height: 100%;
-    transition: transform 0.6s;
+  .deck-card {
+    position: absolute; inset: 0;
+    cursor: pointer;
     transform-style: preserve-3d;
+    transition: transform 0.5s ease, opacity 0.5s ease, top 0.4s ease, left 0.4s ease, box-shadow 0.3s ease;
+    border-radius: var(--radius);
   }
-  .flashcard.flipped { transform: rotateY(180deg); }
-  .flashcard-face {
+  /* Stacked cards behind: offset down+right, slightly scaled, dimmer */
+  .deck-card[data-depth="0"] { z-index: 10; top: 0; left: 0; filter: none; }
+  .deck-card[data-depth="1"] { z-index: 9; top: 12px; left: 0; opacity: 0.85; pointer-events: none; transform: scale(0.96); filter: brightness(0.7); }
+  .deck-card[data-depth="2"] { z-index: 8; top: 24px; left: 0; opacity: 0.65; pointer-events: none; transform: scale(0.92); filter: brightness(0.5); }
+  .deck-card[data-depth="3"] { z-index: 7; top: 36px; left: 0; opacity: 0.45; pointer-events: none; transform: scale(0.88); filter: brightness(0.35); }
+  .deck-card[data-depth="hidden"] { z-index: 1; top: 0; left: 0; opacity: 0; pointer-events: none; }
+
+  .deck-card .card-inner {
+    position: relative; width: 100%; height: 100%;
+    transform-style: preserve-3d;
+    transition: transform 0.5s ease;
+  }
+  .deck-card.flipped .card-inner { transform: rotateY(180deg); }
+
+  .deck-card[data-depth="0"] .card-face {
+    box-shadow: 0 8px 32px rgba(0,0,0,0.5), 0 0 0 1px rgba(226,169,20,0.2);
+  }
+  .deck-card .card-face {
     position: absolute; inset: 0;
     backface-visibility: hidden;
     background: var(--surface);
@@ -96,14 +115,32 @@
     display: flex; flex-direction: column;
     align-items: center; justify-content: center;
     padding: 32px; text-align: center;
+    overflow-y: auto;
   }
-  .flashcard-back { transform: rotateY(180deg); }
-  .flashcard-face .label {
+  .deck-card .card-back { transform: rotateY(180deg); }
+  .deck-card .card-face .label {
     font-size: 0.75rem; text-transform: uppercase; letter-spacing: 2px;
     color: var(--accent); margin-bottom: 16px;
   }
-  .flashcard-face .term { font-size: 1.5rem; font-weight: 700; }
-  .flashcard-face .definition { font-size: 1.05rem; line-height: 1.6; color: var(--text-dim); }
+  .deck-card .card-face .term { font-size: 1.5rem; font-weight: 700; }
+  .deck-card .card-face .definition { font-size: 1.05rem; line-height: 1.6; color: var(--text-dim); }
+
+  /* Swipe-off animations */
+  .deck-card.swipe-left {
+    transform: translateX(-140%) rotate(-18deg) !important;
+    opacity: 0 !important;
+    transition: transform 0.45s ease-in, opacity 0.45s ease-in !important;
+  }
+  .deck-card.swipe-right {
+    transform: translateX(140%) rotate(18deg) !important;
+    opacity: 0 !important;
+    transition: transform 0.45s ease-in, opacity 0.45s ease-in !important;
+  }
+  /* Card arriving from back of deck */
+  .deck-card.arriving {
+    transition: top 0.35s ease-out, left 0.35s ease-out, opacity 0.35s ease-out !important;
+  }
+
   .flashcard-controls {
     display: flex; gap: 12px; justify-content: center; align-items: center; flex-wrap: wrap;
   }
@@ -386,24 +423,13 @@
 <!-- FLASHCARDS -->
 <div class="section active" id="sec-flashcards">
   <h2>Flashcards</h2>
-  <p class="subtitle">Click the card to flip. Learn all 19 key terms + 11 key people.</p>
+  <p class="subtitle">Click to flip. Swipe or use arrows to send the top card to the back of the deck.</p>
   <div class="filter-bar" id="flashcard-filters"></div>
-  <div class="flashcard-container" onclick="flipCard()">
-    <div class="flashcard" id="flashcard">
-      <div class="flashcard-face flashcard-front">
-        <div class="label">Term</div>
-        <div class="term" id="fc-term"></div>
-      </div>
-      <div class="flashcard-face flashcard-back">
-        <div class="label">Definition</div>
-        <div class="definition" id="fc-def"></div>
-      </div>
-    </div>
-  </div>
-  <p class="flip-hint">Click card or press Space to flip</p>
+  <div class="deck-container" id="deck-container"></div>
+  <p class="flip-hint">Click/Space = flip &nbsp; | &nbsp; Arrow keys = next/prev</p>
   <div class="flashcard-controls">
     <button class="btn-prev" onclick="prevCard()">Previous</button>
-    <span class="card-counter" id="card-counter">1 / 30</span>
+    <span class="card-counter" id="card-counter">1 / 28</span>
     <button class="btn-next" onclick="nextCard()">Next</button>
     <button class="btn-shuffle" onclick="shuffleCards()">Shuffle</button>
   </div>
@@ -573,25 +599,132 @@ function showSection(name) {
   if (name === 'matching' && document.getElementById('match-terms').children.length === 0) generateMatching();
 }
 
-// ============ FLASHCARDS ============
-function renderFlashcard() {
+// ============ FLASHCARDS (DECK) ============
+let isAnimating = false;
+const VISIBLE_STACK = 4; // how many cards visible in the stack
+
+function buildDeck() {
+  const container = document.getElementById('deck-container');
+  container.innerHTML = '';
   if (filteredCards.length === 0) return;
-  const card = filteredCards[cardIndex];
-  document.getElementById('fc-term').textContent = card.term;
-  document.getElementById('fc-def').textContent = card.def;
-  document.getElementById('card-counter').textContent = `${cardIndex + 1} / ${filteredCards.length}`;
-  document.getElementById('flashcard').classList.remove('flipped');
+  // Create a DOM card for each item
+  filteredCards.forEach((card, i) => {
+    const el = document.createElement('div');
+    el.className = 'deck-card';
+    el.dataset.index = i;
+    el.innerHTML = `
+      <div class="card-inner">
+        <div class="card-face card-front">
+          <div class="label">${card.cat === 'people' ? 'Person / Group' : 'Term'}</div>
+          <div class="term">${card.term}</div>
+        </div>
+        <div class="card-face card-back">
+          <div class="label">Definition</div>
+          <div class="definition">${card.def}</div>
+        </div>
+      </div>`;
+    el.addEventListener('click', (e) => {
+      if (el.dataset.depth === '0' && !isAnimating) flipTopCard();
+    });
+    container.appendChild(el);
+  });
+  cardIndex = 0;
+  layoutDeck();
 }
-function flipCard() { document.getElementById('flashcard').classList.toggle('flipped'); }
-function nextCard() { cardIndex = (cardIndex + 1) % filteredCards.length; renderFlashcard(); }
-function prevCard() { cardIndex = (cardIndex - 1 + filteredCards.length) % filteredCards.length; renderFlashcard(); }
+
+function layoutDeck() {
+  const cards = document.querySelectorAll('#deck-container .deck-card');
+  const total = filteredCards.length;
+  cards.forEach(el => {
+    const i = parseInt(el.dataset.index);
+    // Calculate position relative to current top card
+    let offset = (i - cardIndex + total) % total;
+    if (offset < VISIBLE_STACK) {
+      el.dataset.depth = offset;
+    } else {
+      el.dataset.depth = 'hidden';
+    }
+    // Reset any swipe classes
+    el.classList.remove('swipe-left', 'swipe-right', 'flipped', 'arriving');
+  });
+  document.getElementById('card-counter').textContent = `${cardIndex + 1} / ${total}`;
+}
+
+function flipTopCard() {
+  const top = document.querySelector('.deck-card[data-depth="0"]');
+  if (top) top.classList.toggle('flipped');
+}
+
+function nextCard() {
+  if (isAnimating || filteredCards.length === 0) return;
+  isAnimating = true;
+  const top = document.querySelector('.deck-card[data-depth="0"]');
+
+  // Swipe top card off to the left
+  top.classList.add('swipe-left');
+
+  setTimeout(() => {
+    // Move index forward
+    cardIndex = (cardIndex + 1) % filteredCards.length;
+
+    // Reset the swiped card and relayout
+    top.classList.remove('swipe-left', 'flipped');
+    layoutDeck();
+
+    // Animate the cards settling into new positions
+    document.querySelectorAll('#deck-container .deck-card').forEach(c => {
+      if (c.dataset.depth !== 'hidden') c.classList.add('arriving');
+    });
+    setTimeout(() => {
+      document.querySelectorAll('.deck-card.arriving').forEach(c => c.classList.remove('arriving'));
+      isAnimating = false;
+    }, 350);
+  }, 400);
+}
+
+function prevCard() {
+  if (isAnimating || filteredCards.length === 0) return;
+  isAnimating = true;
+  const top = document.querySelector('.deck-card[data-depth="0"]');
+
+  // Swipe top card off to the right
+  top.classList.add('swipe-right');
+
+  setTimeout(() => {
+    cardIndex = (cardIndex - 1 + filteredCards.length) % filteredCards.length;
+    top.classList.remove('swipe-right', 'flipped');
+    layoutDeck();
+
+    document.querySelectorAll('#deck-container .deck-card').forEach(c => {
+      if (c.dataset.depth !== 'hidden') c.classList.add('arriving');
+    });
+    setTimeout(() => {
+      document.querySelectorAll('.deck-card.arriving').forEach(c => c.classList.remove('arriving'));
+      isAnimating = false;
+    }, 350);
+  }, 400);
+}
+
 function shuffleCards() {
   for (let i = filteredCards.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
     [filteredCards[i], filteredCards[j]] = [filteredCards[j], filteredCards[i]];
   }
-  cardIndex = 0; renderFlashcard();
+  cardIndex = 0;
+  buildDeck();
 }
+
+// Touch/swipe support for mobile
+let touchStartX = 0;
+document.getElementById('deck-container').addEventListener('touchstart', (e) => {
+  touchStartX = e.touches[0].clientX;
+}, { passive: true });
+document.getElementById('deck-container').addEventListener('touchend', (e) => {
+  const diff = e.changedTouches[0].clientX - touchStartX;
+  if (Math.abs(diff) > 60) {
+    if (diff < 0) nextCard(); else prevCard();
+  }
+}, { passive: true });
 
 function buildFilters(containerId, onFilter) {
   const cats = ['all', ...new Set(allCards.map(c => c.cat))];
@@ -611,7 +744,7 @@ function buildFilters(containerId, onFilter) {
 
 function filterFlashcards(cat) {
   filteredCards = cat === 'all' ? [...allCards] : allCards.filter(c => c.cat === cat);
-  cardIndex = 0; renderFlashcard();
+  cardIndex = 0; buildDeck();
 }
 
 // ============ BROWSE ============
@@ -913,7 +1046,7 @@ document.addEventListener('keydown', (e) => {
   const active = document.querySelector('.section.active');
   if (!active) return;
   if (active.id === 'sec-flashcards') {
-    if (e.code === 'Space') { e.preventDefault(); flipCard(); }
+    if (e.code === 'Space') { e.preventDefault(); flipTopCard(); }
     if (e.code === 'ArrowRight' || e.code === 'ArrowDown') { e.preventDefault(); nextCard(); }
     if (e.code === 'ArrowLeft' || e.code === 'ArrowUp') { e.preventDefault(); prevCard(); }
   }
@@ -922,7 +1055,7 @@ document.addEventListener('keydown', (e) => {
 // ============ INIT ============
 buildFilters('flashcard-filters', filterFlashcards);
 buildFilters('browse-filters', buildBrowse);
-renderFlashcard();
+buildDeck();
 buildBrowse('all');
 buildTimeline();
 buildQA();
