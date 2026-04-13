@@ -1,0 +1,931 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Unit 5: Pan-Asian American History</title>
+<style>
+  :root {
+    --bg: #0f0f1a;
+    --surface: #1a1a2e;
+    --surface2: #222240;
+    --accent: #e2a914;
+    --accent2: #ff6b6b;
+    --accent3: #4ecdc4;
+    --text: #e8e8f0;
+    --text-dim: #8888aa;
+    --correct: #4ecdc4;
+    --wrong: #ff6b6b;
+    --radius: 12px;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body {
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* NAV */
+  nav {
+    position: sticky; top: 0; z-index: 100;
+    background: rgba(15,15,26,0.95);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid rgba(226,169,20,0.2);
+    padding: 0 24px;
+    display: flex; align-items: center; gap: 8px;
+    height: 60px;
+  }
+  nav .logo {
+    font-weight: 800; font-size: 1.1rem; color: var(--accent);
+    margin-right: 24px; white-space: nowrap;
+  }
+  nav button {
+    background: none; border: none; color: var(--text-dim);
+    font-size: 0.9rem; padding: 8px 16px; cursor: pointer;
+    border-radius: 8px; transition: all 0.2s;
+    font-weight: 600;
+  }
+  nav button:hover { color: var(--text); background: var(--surface2); }
+  nav button.active { color: var(--accent); background: var(--surface); }
+  .score-display {
+    margin-left: auto;
+    font-size: 0.85rem; color: var(--text-dim);
+    display: flex; align-items: center; gap: 12px;
+  }
+  .score-display .streak { color: var(--accent); font-weight: 700; }
+  .progress-ring {
+    width: 36px; height: 36px;
+  }
+  .progress-ring circle {
+    fill: none; stroke-width: 3;
+  }
+  .progress-ring .bg { stroke: var(--surface2); }
+  .progress-ring .fg { stroke: var(--accent); stroke-linecap: round; transition: stroke-dashoffset 0.5s; }
+
+  /* SECTIONS */
+  .section { display: none; padding: 32px 24px; max-width: 960px; margin: 0 auto; }
+  .section.active { display: block; }
+  .section h2 {
+    font-size: 1.6rem; margin-bottom: 8px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  .section .subtitle { color: var(--text-dim); margin-bottom: 24px; font-size: 0.95rem; }
+
+  /* FLASHCARD */
+  .flashcard-container {
+    perspective: 1000px;
+    width: 100%; max-width: 600px; margin: 0 auto 24px;
+    height: 320px; cursor: pointer;
+  }
+  .flashcard {
+    position: relative; width: 100%; height: 100%;
+    transition: transform 0.6s;
+    transform-style: preserve-3d;
+  }
+  .flashcard.flipped { transform: rotateY(180deg); }
+  .flashcard-face {
+    position: absolute; inset: 0;
+    backface-visibility: hidden;
+    background: var(--surface);
+    border: 1px solid rgba(226,169,20,0.15);
+    border-radius: var(--radius);
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    padding: 32px; text-align: center;
+  }
+  .flashcard-back { transform: rotateY(180deg); }
+  .flashcard-face .label {
+    font-size: 0.75rem; text-transform: uppercase; letter-spacing: 2px;
+    color: var(--accent); margin-bottom: 16px;
+  }
+  .flashcard-face .term { font-size: 1.5rem; font-weight: 700; }
+  .flashcard-face .definition { font-size: 1.05rem; line-height: 1.6; color: var(--text-dim); }
+  .flashcard-controls {
+    display: flex; gap: 12px; justify-content: center; align-items: center; flex-wrap: wrap;
+  }
+  .flashcard-controls button {
+    padding: 10px 24px; border: none; border-radius: 8px;
+    font-size: 0.9rem; font-weight: 600; cursor: pointer; transition: all 0.2s;
+  }
+  .btn-prev, .btn-next {
+    background: var(--surface2); color: var(--text);
+  }
+  .btn-prev:hover, .btn-next:hover { background: var(--accent); color: var(--bg); }
+  .btn-shuffle { background: var(--surface); color: var(--accent); border: 1px solid var(--accent) !important; }
+  .btn-shuffle:hover { background: var(--accent); color: var(--bg); }
+  .card-counter { color: var(--text-dim); font-size: 0.9rem; min-width: 80px; text-align: center; }
+  .flip-hint { color: var(--text-dim); font-size: 0.8rem; margin-top: 8px; text-align: center; }
+
+  /* CATEGORY FILTER */
+  .filter-bar {
+    display: flex; gap: 8px; margin-bottom: 20px; flex-wrap: wrap;
+  }
+  .filter-bar button {
+    padding: 6px 14px; border-radius: 20px; font-size: 0.8rem;
+    border: 1px solid var(--surface2); background: var(--surface);
+    color: var(--text-dim); cursor: pointer; transition: all 0.2s; font-weight: 600;
+  }
+  .filter-bar button.active { border-color: var(--accent); color: var(--accent); background: rgba(226,169,20,0.1); }
+
+  /* BROWSE LIST */
+  .browse-list { display: flex; flex-direction: column; gap: 8px; }
+  .browse-item {
+    background: var(--surface); border-radius: var(--radius);
+    border: 1px solid rgba(255,255,255,0.05);
+    overflow: hidden; transition: all 0.2s;
+  }
+  .browse-item:hover { border-color: rgba(226,169,20,0.3); }
+  .browse-header {
+    padding: 16px 20px; cursor: pointer;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .browse-header .term-name { font-weight: 700; font-size: 1rem; }
+  .browse-header .tag {
+    font-size: 0.7rem; padding: 3px 10px; border-radius: 12px;
+    background: rgba(226,169,20,0.15); color: var(--accent);
+    text-transform: uppercase; letter-spacing: 1px;
+  }
+  .browse-header .arrow {
+    color: var(--text-dim); transition: transform 0.2s; font-size: 1.2rem;
+  }
+  .browse-item.open .arrow { transform: rotate(90deg); }
+  .browse-body {
+    max-height: 0; overflow: hidden; transition: max-height 0.3s ease;
+  }
+  .browse-item.open .browse-body { max-height: 500px; }
+  .browse-body-inner {
+    padding: 0 20px 16px;
+    color: var(--text-dim); line-height: 1.7; font-size: 0.95rem;
+  }
+
+  /* TIMELINE */
+  .timeline {
+    position: relative; padding-left: 40px;
+  }
+  .timeline::before {
+    content: ''; position: absolute; left: 15px; top: 0; bottom: 0;
+    width: 2px; background: linear-gradient(to bottom, var(--accent), var(--accent2), var(--accent3));
+  }
+  .timeline-item {
+    position: relative; margin-bottom: 20px; padding: 16px 20px;
+    background: var(--surface); border-radius: var(--radius);
+    border: 1px solid rgba(255,255,255,0.05);
+    transition: all 0.2s;
+  }
+  .timeline-item:hover { border-color: rgba(226,169,20,0.3); transform: translateX(4px); }
+  .timeline-item::before {
+    content: ''; position: absolute; left: -33px; top: 20px;
+    width: 12px; height: 12px; border-radius: 50%;
+    background: var(--accent); border: 2px solid var(--bg);
+  }
+  .timeline-item.major::before { width: 16px; height: 16px; left: -35px; top: 18px; }
+  .timeline-item.major { border-color: rgba(226,169,20,0.25); }
+  .timeline-date { font-weight: 800; color: var(--accent); font-size: 0.9rem; margin-bottom: 4px; }
+  .timeline-event { color: var(--text-dim); font-size: 0.95rem; }
+  .timeline-item.major .timeline-event { color: var(--text); font-weight: 600; }
+
+  /* KEY QUESTIONS */
+  .qa-card {
+    background: var(--surface); border-radius: var(--radius);
+    border: 1px solid rgba(255,255,255,0.05);
+    margin-bottom: 12px; overflow: hidden;
+  }
+  .qa-question {
+    padding: 16px 20px; cursor: pointer; font-weight: 700;
+    display: flex; gap: 12px; align-items: flex-start;
+  }
+  .qa-question .num {
+    background: var(--accent); color: var(--bg); font-size: 0.75rem;
+    width: 24px; height: 24px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0; font-weight: 800;
+  }
+  .qa-answer {
+    max-height: 0; overflow: hidden; transition: max-height 0.4s ease;
+  }
+  .qa-card.open .qa-answer { max-height: 600px; }
+  .qa-answer-inner {
+    padding: 0 20px 16px 56px;
+    color: var(--text-dim); line-height: 1.7; font-size: 0.95rem;
+  }
+  .qa-answer-inner strong { color: var(--text); }
+
+  /* TEST MODE */
+  .test-header {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 24px; flex-wrap: wrap; gap: 12px;
+  }
+  .test-score {
+    font-size: 1.1rem; font-weight: 700;
+    display: flex; gap: 20px; align-items: center;
+  }
+  .test-score .correct-count { color: var(--correct); }
+  .test-score .wrong-count { color: var(--wrong); }
+  .test-actions { display: flex; gap: 8px; }
+  .test-actions button {
+    padding: 8px 20px; border: none; border-radius: 8px;
+    font-size: 0.85rem; font-weight: 600; cursor: pointer; transition: all 0.2s;
+  }
+  .btn-new-test { background: var(--accent); color: var(--bg); }
+  .btn-new-test:hover { filter: brightness(1.15); }
+  .btn-check-all { background: var(--surface2); color: var(--text); }
+  .btn-check-all:hover { background: var(--accent3); color: var(--bg); }
+
+  .test-question {
+    background: var(--surface); border-radius: var(--radius);
+    border: 1px solid rgba(255,255,255,0.05);
+    padding: 20px 24px; margin-bottom: 16px;
+    transition: border-color 0.3s;
+  }
+  .test-question.answered-correct { border-color: var(--correct); }
+  .test-question.answered-wrong { border-color: var(--wrong); }
+  .test-question .q-num {
+    font-size: 0.75rem; color: var(--accent); font-weight: 700;
+    text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px;
+  }
+  .test-question .q-type {
+    display: inline-block; font-size: 0.65rem; padding: 2px 8px; border-radius: 10px;
+    background: var(--surface2); color: var(--text-dim); margin-left: 8px;
+    text-transform: uppercase; letter-spacing: 1px;
+  }
+  .test-question .q-text {
+    font-size: 1.05rem; line-height: 1.6; margin-bottom: 12px;
+  }
+  .test-question .q-text .blank {
+    display: inline-block;
+    border-bottom: 2px solid var(--accent);
+    min-width: 120px; margin: 0 4px;
+    color: transparent;
+  }
+  .test-question input[type="text"] {
+    width: 100%; padding: 10px 14px;
+    background: var(--surface2); border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 8px; color: var(--text); font-size: 0.95rem;
+    outline: none; transition: border-color 0.2s;
+  }
+  .test-question input[type="text"]:focus { border-color: var(--accent); }
+  .test-question input.correct { border-color: var(--correct); background: rgba(78,205,196,0.1); }
+  .test-question input.wrong { border-color: var(--wrong); background: rgba(255,107,107,0.1); }
+  .test-question .feedback {
+    margin-top: 8px; font-size: 0.85rem; display: none;
+  }
+  .test-question .feedback.show { display: block; }
+  .test-question .feedback.correct-fb { color: var(--correct); }
+  .test-question .feedback.wrong-fb { color: var(--wrong); }
+  .test-question .check-btn {
+    margin-top: 10px; padding: 6px 16px; border: none; border-radius: 6px;
+    background: var(--accent); color: var(--bg); font-weight: 600;
+    font-size: 0.85rem; cursor: pointer; transition: all 0.2s;
+  }
+  .test-question .check-btn:hover { filter: brightness(1.15); }
+  .test-question .check-btn:disabled { opacity: 0.4; cursor: default; }
+
+  /* MATCHING */
+  .matching-container {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 24px;
+    margin-bottom: 24px;
+  }
+  .matching-col h3 {
+    font-size: 0.8rem; text-transform: uppercase; letter-spacing: 2px;
+    color: var(--text-dim); margin-bottom: 12px;
+  }
+  .match-item {
+    padding: 12px 16px; margin-bottom: 8px;
+    background: var(--surface); border-radius: 8px;
+    border: 2px solid transparent; cursor: pointer;
+    transition: all 0.2s; font-size: 0.9rem;
+  }
+  .match-item:hover { border-color: rgba(226,169,20,0.3); }
+  .match-item.selected { border-color: var(--accent); background: rgba(226,169,20,0.1); }
+  .match-item.matched-correct {
+    border-color: var(--correct); background: rgba(78,205,196,0.1);
+    opacity: 0.6; pointer-events: none;
+  }
+  .match-item.matched-wrong {
+    border-color: var(--wrong); background: rgba(255,107,107,0.1);
+  }
+
+  /* TIMELINE QUIZ */
+  .timeline-quiz { margin-top: 20px; }
+  .tq-item {
+    display: flex; gap: 12px; align-items: center;
+    padding: 12px 16px; margin-bottom: 8px;
+    background: var(--surface); border-radius: 8px;
+    border: 1px solid rgba(255,255,255,0.05);
+  }
+  .tq-item .event-text { flex: 1; font-size: 0.95rem; }
+  .tq-item input {
+    width: 120px; padding: 6px 10px;
+    background: var(--surface2); border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 6px; color: var(--text); font-size: 0.9rem;
+    text-align: center; outline: none;
+  }
+  .tq-item input:focus { border-color: var(--accent); }
+  .tq-item input.correct { border-color: var(--correct); }
+  .tq-item input.wrong { border-color: var(--wrong); }
+
+  /* RESULTS MODAL */
+  .results-overlay {
+    display: none; position: fixed; inset: 0;
+    background: rgba(0,0,0,0.7); z-index: 200;
+    align-items: center; justify-content: center;
+  }
+  .results-overlay.show { display: flex; }
+  .results-card {
+    background: var(--surface); border-radius: 16px;
+    padding: 40px; text-align: center; max-width: 400px;
+    border: 1px solid rgba(226,169,20,0.2);
+  }
+  .results-card .big-score {
+    font-size: 3rem; font-weight: 800; color: var(--accent); margin: 16px 0;
+  }
+  .results-card .grade-msg { font-size: 1.1rem; margin-bottom: 20px; color: var(--text-dim); }
+  .results-card button {
+    padding: 10px 28px; border: none; border-radius: 8px;
+    background: var(--accent); color: var(--bg); font-weight: 700;
+    font-size: 1rem; cursor: pointer;
+  }
+
+  /* RESPONSIVE */
+  @media (max-width: 640px) {
+    nav { padding: 0 12px; gap: 4px; }
+    nav .logo { font-size: 0.9rem; margin-right: 8px; }
+    nav button { padding: 6px 10px; font-size: 0.8rem; }
+    .section { padding: 20px 16px; }
+    .flashcard-container { height: 280px; }
+    .matching-container { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="logo">Unit 5</div>
+  <button class="active" onclick="showSection('flashcards')">Flashcards</button>
+  <button onclick="showSection('browse')">Browse</button>
+  <button onclick="showSection('timeline')">Timeline</button>
+  <button onclick="showSection('questions')">Q&A</button>
+  <button onclick="showSection('test')">Test</button>
+  <button onclick="showSection('matching')">Matching</button>
+  <div class="score-display">
+    <span>Mastery</span>
+    <svg class="progress-ring" viewBox="0 0 40 40">
+      <circle class="bg" cx="20" cy="20" r="17"/>
+      <circle class="fg" id="masteryRing" cx="20" cy="20" r="17"
+        stroke-dasharray="106.8" stroke-dashoffset="106.8"
+        transform="rotate(-90 20 20)"/>
+    </svg>
+    <span class="streak" id="masteryPct">0%</span>
+  </div>
+</nav>
+
+<!-- FLASHCARDS -->
+<div class="section active" id="sec-flashcards">
+  <h2>Flashcards</h2>
+  <p class="subtitle">Click the card to flip. Learn all 19 key terms + 11 key people.</p>
+  <div class="filter-bar" id="flashcard-filters"></div>
+  <div class="flashcard-container" onclick="flipCard()">
+    <div class="flashcard" id="flashcard">
+      <div class="flashcard-face flashcard-front">
+        <div class="label">Term</div>
+        <div class="term" id="fc-term"></div>
+      </div>
+      <div class="flashcard-face flashcard-back">
+        <div class="label">Definition</div>
+        <div class="definition" id="fc-def"></div>
+      </div>
+    </div>
+  </div>
+  <p class="flip-hint">Click card or press Space to flip</p>
+  <div class="flashcard-controls">
+    <button class="btn-prev" onclick="prevCard()">Previous</button>
+    <span class="card-counter" id="card-counter">1 / 30</span>
+    <button class="btn-next" onclick="nextCard()">Next</button>
+    <button class="btn-shuffle" onclick="shuffleCards()">Shuffle</button>
+  </div>
+</div>
+
+<!-- BROWSE -->
+<div class="section" id="sec-browse">
+  <h2>Browse All</h2>
+  <p class="subtitle">Expand any item to read the full definition.</p>
+  <div class="filter-bar" id="browse-filters"></div>
+  <div class="browse-list" id="browse-list"></div>
+</div>
+
+<!-- TIMELINE -->
+<div class="section" id="sec-timeline">
+  <h2>Timeline</h2>
+  <p class="subtitle">Key dates in Pan-Asian American History.</p>
+  <div class="timeline" id="timeline"></div>
+</div>
+
+<!-- Q&A -->
+<div class="section" id="sec-questions">
+  <h2>Key Questions</h2>
+  <p class="subtitle">Click a question to reveal the answer. Practice explaining these out loud.</p>
+  <div id="qa-list"></div>
+</div>
+
+<!-- TEST MODE -->
+<div class="section" id="sec-test">
+  <h2>Test Mode</h2>
+  <p class="subtitle">Fill-in-the-blank and short answer — just like the real quiz.</p>
+  <div class="test-header">
+    <div class="test-score">
+      <span>Score: <span class="correct-count" id="test-correct">0</span> / <span id="test-total">0</span></span>
+      <span class="wrong-count" id="test-wrong-display"></span>
+    </div>
+    <div class="test-actions">
+      <button class="btn-check-all" onclick="checkAllAnswers()">Check All</button>
+      <button class="btn-new-test" onclick="generateTest()">New Test</button>
+    </div>
+  </div>
+  <div id="test-questions"></div>
+</div>
+
+<!-- MATCHING -->
+<div class="section" id="sec-matching">
+  <h2>Matching</h2>
+  <p class="subtitle">Match each term to its definition. Click one from each column.</p>
+  <div class="test-actions" style="margin-bottom:16px">
+    <button class="btn-new-test" onclick="generateMatching()">New Round</button>
+    <span class="test-score" id="match-score"></span>
+  </div>
+  <div class="matching-container">
+    <div class="matching-col">
+      <h3>Terms</h3>
+      <div id="match-terms"></div>
+    </div>
+    <div class="matching-col">
+      <h3>Definitions</h3>
+      <div id="match-defs"></div>
+    </div>
+  </div>
+</div>
+
+<!-- RESULTS OVERLAY -->
+<div class="results-overlay" id="results-overlay">
+  <div class="results-card">
+    <h2>Test Complete!</h2>
+    <div class="big-score" id="result-score">0%</div>
+    <div class="grade-msg" id="result-msg"></div>
+    <button onclick="closeResults()">Try Again</button>
+  </div>
+</div>
+
+<script>
+// ============ DATA ============
+const KEY_TERMS = [
+  { term: "Pan-ethnicity", def: "A political and social grouping that unites different ethnic groups under one broader identity (e.g., 'Asian American' encompasses Chinese, Japanese, Korean, Filipino, and other groups).", cat: "concepts" },
+  { term: "Reform", def: "Efforts to change or improve social, political, or economic conditions. In this unit, reform relates to changing discriminatory immigration laws and policies affecting Asian Americans.", cat: "concepts" },
+  { term: "Propaganda", def: "Information (often biased or misleading) used to promote a particular political cause. Anti-Chinese and anti-Japanese propaganda fueled xenophobia and discriminatory legislation.", cat: "concepts" },
+  { term: "Chinese Exclusion Act", def: "Federal law passed in 1882, signed by President Chester A. Arthur. First federal law to restrict immigration based on nationality. Banned Chinese laborers. Repealed in 1943 by the Magnuson Act.", cat: "legislation" },
+  { term: "Push and Pull Factors", def: "Reasons people leave their home country (push: war, famine, poverty) and reasons they are attracted to a new country (pull: economic opportunity, gold, jobs, freedom).", cat: "concepts" },
+  { term: "Chinatown", def: "Ethnic enclaves in American cities where Chinese immigrants settled due to discrimination. Named 'Chinatown' by the press in 1853. By 1880, San Francisco's housed 22,000 people.", cat: "places" },
+  { term: "Earthquake and Fire of 1906", def: "On April 18, 1906, a massive earthquake destroyed San Francisco's Chinatown. Destroyed immigration records, allowing Chinese to claim citizenship and bring family from China.", cat: "events" },
+  { term: "Gentlemen's Agreement", def: "Informal 1907 agreement between the U.S. and Japan. Japan stopped issuing passports to unskilled workers. Negotiated by Theodore Roosevelt. Still allowed businessmen, students, and spouses.", cat: "legislation" },
+  { term: "Stalemate", def: "A situation where neither side can gain an advantage. In WWII's Pacific War, fighting reached prolonged stalemates on Pacific islands before the atomic bomb was used.", cat: "concepts" },
+  { term: "Trade Embargo", def: "A government order restricting trade with another country. The U.S. placed embargoes on Japan in 1941 in response to Japanese aggression, contributing to Japan's decision to attack Pearl Harbor.", cat: "concepts" },
+  { term: "Pearl Harbor", def: "On December 7, 1941, Japan launched a surprise attack on the U.S. naval base at Pearl Harbor, Hawaii. Brought the U.S. into WWII and triggered anti-Japanese hysteria leading to internment.", cat: "events" },
+  { term: "Issei", def: "First-generation Japanese immigrants to the U.S. Barred from becoming citizens by the Naturalization Act of 1790 (restricted to 'free white persons'). Could not vote or own land.", cat: "people" },
+  { term: "Nisei", def: "Second-generation Japanese Americans, born in the U.S. and therefore citizens by birth. Despite citizenship, still forced into internment camps during WWII.", cat: "people" },
+  { term: "Assembly Centers/Relocation Camps", def: "Facilities where over 120,000 Japanese Americans (2/3 were citizens) were forcibly relocated after Executive Order 9066 (Feb 19, 1942). Located across seven western states.", cat: "events" },
+  { term: "Manhattan Project", def: "Top-secret U.S. government program during WWII to develop the atomic bomb. Key sites: Hanford, WA (first industrial nuclear reactor) and New Mexico (secret lab).", cat: "events" },
+  { term: "Potsdam Proclamation", def: "Issued July 1945 by the U.S., Britain, and China. Demanded Japan's unconditional surrender, warning of 'prompt and utter destruction.' Japan rejected it, leading to the atomic bombings.", cat: "events" },
+  { term: "Atomic Bomb", def: "Weapon developed by the Manhattan Project. Dropped on Hiroshima (Aug 6, 1945) and Nagasaki (Aug 9, 1945). Japan surrendered Aug 15, 1945, ending WWII.", cat: "events" },
+  { term: "Xenophobia", def: "Fear or hatred of foreigners. Drove anti-Chinese and anti-Japanese sentiment, leading to discriminatory laws, violence, and internment.", cat: "concepts" },
+  { term: "Nativism", def: "The political position of favoring native-born inhabitants over immigrants. Nativists pushed for the Chinese Exclusion Act. Over 30 anti-Chinese laws enacted in the 1870s.", cat: "concepts" },
+];
+
+const KEY_PEOPLE = [
+  { term: "Hong Xiuquan", def: "Leader of the Taiping Rebellion (1850-1864). Claimed to be the brother of Jesus Christ. Led the Taipings against the Qing Dynasty. The rebellion was a major push factor for Chinese emigration.", cat: "people" },
+  { term: "Qing Dynasty", def: "The ruling dynasty of China during the 1800s. Their weakness (Opium Wars, Taiping Rebellion) created instability that pushed Chinese to emigrate.", cat: "people" },
+  { term: "Taipings", def: "Followers of Hong Xiuquan who fought against the Qing Dynasty in the Taiping Rebellion (1850-1864). One of the deadliest conflicts in history (20-30 million deaths).", cat: "people" },
+  { term: "Nativists", def: "Americans who favored native-born citizens over immigrants. Pushed for 30+ anti-Chinese laws in the 1870s and supported the Chinese Exclusion Act of 1882.", cat: "people" },
+  { term: "Look Tin Eli", def: "Chinese American developer who rebuilt San Francisco's Chinatown after the 1906 earthquake with Edwardian architecture embellished with 'theatrical chinoiserie.'", cat: "people" },
+  { term: "Theodore Roosevelt", def: "U.S. President who negotiated the Gentlemen's Agreement (1907) with Japan to limit Japanese immigration without a formal ban.", cat: "people" },
+  { term: "Franklin D. Roosevelt", def: "U.S. President during WWII. Signed Executive Order 9066 (Feb 19, 1942) authorizing Japanese internment. Also signed the repeal of the Chinese Exclusion Act in 1943.", cat: "people" },
+  { term: "Fred Korematsu", def: "23-year-old Japanese American who refused to report to a relocation center in 1942. Had plastic surgery, assumed false identity. Supreme Court ruled 6-3 against him in 1944. Conviction overturned in 1983.", cat: "people" },
+  { term: "George Takei", def: "Famous Japanese American actor (Star Trek) interned as a child during WWII. Became a prominent advocate for Japanese American civil rights.", cat: "people" },
+];
+
+const TIMELINE_DATA = [
+  { date: "1848", event: "Gold discovered at Sutter's Mill — California Gold Rush begins", major: true },
+  { date: "1850", event: "California becomes a state", major: false },
+  { date: "1850–1864", event: "Taiping Rebellion in China (push factor for emigration)", major: true },
+  { date: "1851", event: "First Chinese laundry opens in San Francisco", major: false },
+  { date: "1853", event: "'Chinatown' named by the press", major: false },
+  { date: "1860s", event: "Chinese laborers build the Transcontinental Railroad", major: true },
+  { date: "1868", event: "Meiji Restoration in Japan", major: false },
+  { date: "1870s", event: "30+ anti-Chinese laws enacted", major: true },
+  { date: "1882", event: "Chinese Exclusion Act passed", major: true },
+  { date: "1892", event: "Geary Act extends exclusion, requires ID cards", major: false },
+  { date: "1906", event: "San Francisco earthquake destroys Chinatown", major: true },
+  { date: "1907", event: "Gentlemen's Agreement (Theodore Roosevelt)", major: true },
+  { date: "1910–1940", event: "Angel Island immigration station operates", major: false },
+  { date: "1924", event: "Immigration Act bans nearly all Japanese immigration", major: true },
+  { date: "Dec 7, 1941", event: "Japan attacks Pearl Harbor", major: true },
+  { date: "Feb 19, 1942", event: "Executive Order 9066 — Japanese internment begins", major: true },
+  { date: "May 30, 1942", event: "Fred Korematsu arrested", major: false },
+  { date: "1943", event: "Chinese Exclusion Act repealed (Magnuson Act)", major: true },
+  { date: "Dec 18, 1944", event: "Supreme Court rules against Korematsu (6-3)", major: false },
+  { date: "July 1945", event: "Potsdam Proclamation demands Japan's surrender", major: false },
+  { date: "Aug 6, 1945", event: "Atomic bomb dropped on Hiroshima", major: true },
+  { date: "Aug 9, 1945", event: "Atomic bomb dropped on Nagasaki", major: true },
+  { date: "Aug 15, 1945", event: "Japan surrenders — WWII ends", major: true },
+  { date: "1983", event: "Korematsu's conviction overturned", major: false },
+  { date: "1988", event: "Civil Liberties Act acknowledges internment injustice", major: false },
+];
+
+const KEY_QUESTIONS = [
+  { q: "What were the push and pull factors for Chinese immigration?", a: "<strong>Push:</strong> Taiping Rebellion (1850-1864) caused devastation and famine. China's defeat in the First Opium War created instability. Poverty under the Qing Dynasty.<br><strong>Pull:</strong> California Gold Rush (1848) — 'Gum San' (Golden Mountain). Railroad jobs in the 1860s. Economic opportunity in the American West." },
+  { q: "How did Congress and others react to anti-Chinese sentiments?", a: "Congress passed over <strong>30 anti-Chinese laws in the 1870s</strong>. The <strong>Chinese Exclusion Act of 1882</strong> banned Chinese laborers — first federal law to restrict immigration by nationality. The <strong>Geary Act (1892)</strong> extended exclusion and required ID cards. Extended again in 1902 and made indefinite in 1904." },
+  { q: "How did the Chinese react to racial discrimination in California?", a: "Formed tight-knit communities in <strong>Chinatowns</strong>. <strong>Used courts</strong> to challenge discriminatory ordinances. Developed the <strong>'paper son' system</strong> (fraudulent documents). Crossed borders via Canada/Mexico. Organized <strong>media campaigns and petitions</strong>." },
+  { q: "What happened to Chinatown during the 1906 Earthquake?", a: "The <strong>April 18, 1906</strong> earthquake destroyed San Francisco's Chinatown. The <strong>destruction of immigration records</strong> allowed Chinese to claim citizenship and bring families. <strong>Look Tin Eli</strong> rebuilt Chinatown with distinctive Edwardian architecture with Chinese flourishes." },
+  { q: "What are the push and pull factors for Japanese immigration?", a: "<strong>Push:</strong> <strong>Meiji Restoration (1868)</strong> brought upheaval. Economic hardship in rural Japan, especially southern prefectures (Hiroshima, Yamaguchi, Kumamoto, Fukuoka).<br><strong>Pull:</strong> Labor on <strong>Hawaiian sugar plantations</strong> and the U.S. West Coast. Higher wages." },
+  { q: "How did Americans react to Japanese immigration?", a: "With xenophobia and nativism. <strong>Gentlemen's Agreement (1907)</strong> pressured Japan to stop sending workers. <strong>Immigration Act of 1924</strong> banned nearly all Japanese immigration. Issei barred from citizenship and land. After Pearl Harbor: <strong>Executive Order 9066</strong> and internment of 120,000." },
+  { q: "What events led to the U.S. declaring war on Japan?", a: "Japan's expansion in Asia led to U.S. <strong>trade embargoes</strong> (including oil) in 1941. Diplomacy failed. Japan attacked <strong>Pearl Harbor on December 7, 1941</strong>. Congress declared war the next day." },
+  { q: "How did the attack on Pearl Harbor impact the United States?", a: "Brought the U.S. into <strong>WWII</strong>. Unified public opinion for war. Triggered <strong>anti-Japanese hysteria</strong> leading to the <strong>internment of 120,000 Japanese Americans</strong> via Executive Order 9066. Fear and xenophobia overrode constitutional rights." },
+  { q: "How did Americans react to Pearl Harbor?", a: "Reacted with <strong>shock, anger, and fear</strong>. Anti-Japanese sentiment exploded. FDR signed <strong>Executive Order 9066 (Feb 19, 1942)</strong>. Over 120,000 Japanese Americans forced into internment camps, losing homes, businesses, and possessions." },
+  { q: "Who is Fred Korematsu?", a: "A <strong>23-year-old Japanese American</strong> who refused to report to a relocation center. Had <strong>plastic surgery</strong> and assumed a false identity. <strong>Arrested May 30, 1942</strong>. Supreme Court ruled <strong>6-3</strong> against him in 1944. Justice Murphy called it <strong>'the legalization of racism.'</strong> Conviction <strong>overturned in 1983</strong> when the government was found to have suppressed intelligence reports." },
+  { q: "How did the U.S. help end the Pacific War?", a: "Developed the <strong>atomic bomb through the Manhattan Project</strong>. After Japan rejected the <strong>Potsdam Proclamation</strong>, the U.S. dropped bombs on <strong>Hiroshima (Aug 6)</strong> and <strong>Nagasaki (Aug 9)</strong>. Japan surrendered <strong>August 15, 1945</strong>." },
+  { q: "How should we remember the ending of the Pacific War?", a: "<strong>Debate question.</strong> Consider: bombings ended the war, potentially saving millions from a land invasion. But killed 200,000+ civilians, raising moral questions. Serves as a warning about nuclear weapons. Remember both the necessity and the human cost." },
+];
+
+// ============ ALL CARDS ============
+let allCards = [...KEY_TERMS, ...KEY_PEOPLE];
+let filteredCards = [...allCards];
+let cardIndex = 0;
+let mastered = new Set();
+
+// ============ NAVIGATION ============
+function showSection(name) {
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  document.getElementById('sec-' + name).classList.add('active');
+  document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
+  event.target.classList.add('active');
+  if (name === 'test' && document.getElementById('test-questions').children.length === 0) generateTest();
+  if (name === 'matching' && document.getElementById('match-terms').children.length === 0) generateMatching();
+}
+
+// ============ FLASHCARDS ============
+function renderFlashcard() {
+  if (filteredCards.length === 0) return;
+  const card = filteredCards[cardIndex];
+  document.getElementById('fc-term').textContent = card.term;
+  document.getElementById('fc-def').textContent = card.def;
+  document.getElementById('card-counter').textContent = `${cardIndex + 1} / ${filteredCards.length}`;
+  document.getElementById('flashcard').classList.remove('flipped');
+}
+function flipCard() { document.getElementById('flashcard').classList.toggle('flipped'); }
+function nextCard() { cardIndex = (cardIndex + 1) % filteredCards.length; renderFlashcard(); }
+function prevCard() { cardIndex = (cardIndex - 1 + filteredCards.length) % filteredCards.length; renderFlashcard(); }
+function shuffleCards() {
+  for (let i = filteredCards.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [filteredCards[i], filteredCards[j]] = [filteredCards[j], filteredCards[i]];
+  }
+  cardIndex = 0; renderFlashcard();
+}
+
+function buildFilters(containerId, onFilter) {
+  const cats = ['all', ...new Set(allCards.map(c => c.cat))];
+  const container = document.getElementById(containerId);
+  cats.forEach(cat => {
+    const btn = document.createElement('button');
+    btn.textContent = cat.charAt(0).toUpperCase() + cat.slice(1);
+    if (cat === 'all') btn.classList.add('active');
+    btn.onclick = () => {
+      container.querySelectorAll('button').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      onFilter(cat);
+    };
+    container.appendChild(btn);
+  });
+}
+
+function filterFlashcards(cat) {
+  filteredCards = cat === 'all' ? [...allCards] : allCards.filter(c => c.cat === cat);
+  cardIndex = 0; renderFlashcard();
+}
+
+// ============ BROWSE ============
+function buildBrowse(cat) {
+  const list = document.getElementById('browse-list');
+  list.innerHTML = '';
+  const items = cat === 'all' ? allCards : allCards.filter(c => c.cat === cat);
+  items.forEach(card => {
+    const div = document.createElement('div');
+    div.className = 'browse-item';
+    div.innerHTML = `
+      <div class="browse-header" onclick="this.parentElement.classList.toggle('open')">
+        <span class="term-name">${card.term}</span>
+        <span style="display:flex;gap:8px;align-items:center">
+          <span class="tag">${card.cat}</span>
+          <span class="arrow">&#9654;</span>
+        </span>
+      </div>
+      <div class="browse-body"><div class="browse-body-inner">${card.def}</div></div>`;
+    list.appendChild(div);
+  });
+}
+
+// ============ TIMELINE ============
+function buildTimeline() {
+  const container = document.getElementById('timeline');
+  TIMELINE_DATA.forEach(item => {
+    const div = document.createElement('div');
+    div.className = 'timeline-item' + (item.major ? ' major' : '');
+    div.innerHTML = `<div class="timeline-date">${item.date}</div><div class="timeline-event">${item.event}</div>`;
+    container.appendChild(div);
+  });
+}
+
+// ============ Q&A ============
+function buildQA() {
+  const container = document.getElementById('qa-list');
+  KEY_QUESTIONS.forEach((item, i) => {
+    const div = document.createElement('div');
+    div.className = 'qa-card';
+    div.innerHTML = `
+      <div class="qa-question" onclick="this.parentElement.classList.toggle('open')">
+        <span class="num">${i + 1}</span>
+        <span>${item.q}</span>
+      </div>
+      <div class="qa-answer"><div class="qa-answer-inner">${item.a}</div></div>`;
+    container.appendChild(div);
+  });
+}
+
+// ============ TEST MODE ============
+let testCorrect = 0, testWrong = 0, testTotal = 0;
+
+function generateTest() {
+  testCorrect = 0; testWrong = 0;
+  document.getElementById('test-correct').textContent = '0';
+  document.getElementById('test-wrong-display').textContent = '';
+  const container = document.getElementById('test-questions');
+  container.innerHTML = '';
+
+  // Mix of question types
+  const questions = [];
+
+  // Fill-in-the-blank: term from definition
+  const shuffledTerms = [...KEY_TERMS].sort(() => Math.random() - 0.5).slice(0, 6);
+  shuffledTerms.forEach(card => {
+    questions.push({
+      type: 'fill-blank',
+      text: `The term for: "${card.def.substring(0, 120)}..." is <span class="blank">____</span>`,
+      answer: card.term.toLowerCase(),
+      display: card.term
+    });
+  });
+
+  // Fill-in-the-blank: dates
+  const dateQs = [
+    { text: "The Chinese Exclusion Act was passed in the year <span class='blank'>____</span>.", answer: "1882", display: "1882" },
+    { text: "Japan attacked Pearl Harbor on December 7, <span class='blank'>____</span>.", answer: "1941", display: "1941" },
+    { text: "Executive Order 9066 was signed on February 19, <span class='blank'>____</span>.", answer: "1942", display: "1942" },
+    { text: "The atomic bomb was dropped on Hiroshima on August 6, <span class='blank'>____</span>.", answer: "1945", display: "1945" },
+    { text: "The San Francisco earthquake destroyed Chinatown in <span class='blank'>____</span>.", answer: "1906", display: "1906" },
+    { text: "The Gentlemen's Agreement was negotiated in <span class='blank'>____</span>.", answer: "1907", display: "1907" },
+    { text: "The Taiping Rebellion lasted from 1850 to <span class='blank'>____</span>.", answer: "1864", display: "1864" },
+    { text: "Gold was discovered at Sutter's Mill in <span class='blank'>____</span>.", answer: "1848", display: "1848" },
+  ];
+  const shuffledDates = dateQs.sort(() => Math.random() - 0.5).slice(0, 4);
+  shuffledDates.forEach(q => questions.push({ type: 'fill-blank', ...q }));
+
+  // Fill-in-the-blank: people
+  const peopleQs = [
+    { text: "<span class='blank'>____</span> led the Taiping Rebellion and claimed to be the brother of Jesus Christ.", answer: "hong xiuquan", display: "Hong Xiuquan" },
+    { text: "<span class='blank'>____</span> rebuilt San Francisco's Chinatown after the 1906 earthquake.", answer: "look tin eli", display: "Look Tin Eli" },
+    { text: "<span class='blank'>____</span> negotiated the Gentlemen's Agreement with Japan in 1907.", answer: "theodore roosevelt", display: "Theodore Roosevelt" },
+    { text: "<span class='blank'>____</span> signed Executive Order 9066 authorizing Japanese internment.", answer: "franklin d. roosevelt", altAnswers: ["franklin roosevelt", "fdr", "franklin d roosevelt"], display: "Franklin D. Roosevelt" },
+    { text: "<span class='blank'>____</span> was a 23-year-old Japanese American who refused to report to a relocation center and took his case to the Supreme Court.", answer: "fred korematsu", altAnswers: ["korematsu"], display: "Fred Korematsu" },
+  ];
+  const shuffledPeople = peopleQs.sort(() => Math.random() - 0.5).slice(0, 3);
+  shuffledPeople.forEach(q => questions.push({ type: 'fill-blank', ...q }));
+
+  // Short answer
+  const shortQs = [
+    { text: "Name TWO push factors for Chinese immigration to the United States.", answer: "taiping rebellion, opium war, famine, poverty, qing dynasty instability", keywords: ["taiping", "opium", "famine", "poverty", "qing", "instability", "war"], needed: 2, display: "Taiping Rebellion, Opium Wars/defeat, famine, poverty, Qing Dynasty instability" },
+    { text: "Name TWO pull factors for Chinese immigration to the United States.", answer: "gold rush, railroad, economic opportunity, gum san", keywords: ["gold", "railroad", "economic", "opportunity", "gum san", "jobs"], needed: 2, display: "California Gold Rush ('Gum San'), railroad jobs, economic opportunity" },
+    { text: "How did Chinese immigrants resist discrimination? Name TWO ways.", answer: "courts, paper son, chinatown, media campaigns, petitions, border crossings", keywords: ["court", "paper son", "chinatown", "media", "petition", "border"], needed: 2, display: "Used courts, 'paper son' system, formed Chinatowns, media campaigns, petitions" },
+    { text: "What was the significance of the 1906 earthquake for Chinese Americans?", answer: "destroyed immigration records, allowed chinese to claim citizenship, bring families", keywords: ["record", "destroy", "citizen", "family", "families", "claim"], needed: 2, display: "Destroyed immigration records, allowing Chinese to claim citizenship and bring family members" },
+    { text: "What was the Supreme Court's ruling in Korematsu v. United States (1944)?", answer: "ruled 6-3 that internment was constitutional, military necessity", keywords: ["6-3", "constitutional", "military", "necessity", "upheld", "against"], needed: 1, display: "Ruled 6-3 that the evacuation/internment was constitutional due to military necessity" },
+  ];
+  const shuffledShort = shortQs.sort(() => Math.random() - 0.5).slice(0, 2);
+  shuffledShort.forEach(q => questions.push({ type: 'short-answer', ...q }));
+
+  // Shuffle all questions
+  questions.sort(() => Math.random() - 0.5);
+  testTotal = questions.length;
+  document.getElementById('test-total').textContent = testTotal;
+
+  questions.forEach((q, i) => {
+    const div = document.createElement('div');
+    div.className = 'test-question';
+    div.dataset.answered = 'false';
+    div.dataset.qIndex = i;
+    const typeLabel = q.type === 'fill-blank' ? 'Fill in the Blank' : 'Short Answer';
+    div.innerHTML = `
+      <div class="q-num">Question ${i + 1} <span class="q-type">${typeLabel}</span></div>
+      <div class="q-text">${q.text}</div>
+      <input type="text" placeholder="${q.type === 'short-answer' ? 'Type your answer...' : 'Type the answer...'}" data-answer='${JSON.stringify(q.answer)}' data-alt='${JSON.stringify(q.altAnswers || [])}' data-display="${q.display}" data-type="${q.type}" ${q.keywords ? `data-keywords='${JSON.stringify(q.keywords)}' data-needed="${q.needed}"` : ''}>
+      <div class="feedback"></div>
+      <button class="check-btn" onclick="checkSingle(this)">Check</button>`;
+    container.appendChild(div);
+  });
+}
+
+function normalize(s) { return s.trim().toLowerCase().replace(/[^a-z0-9\s]/g, ''); }
+
+function checkSingle(btn) {
+  const question = btn.closest('.test-question');
+  if (question.dataset.answered === 'true') return;
+  const input = question.querySelector('input');
+  const feedback = question.querySelector('.feedback');
+  const userAnswer = normalize(input.value);
+  const correctAnswer = normalize(JSON.parse(input.dataset.answer));
+  const altAnswers = JSON.parse(input.dataset.alt || '[]').map(normalize);
+  const display = input.dataset.display;
+  const type = input.dataset.type;
+
+  let isCorrect = false;
+
+  if (type === 'fill-blank') {
+    isCorrect = userAnswer === normalize(correctAnswer) || altAnswers.some(a => userAnswer === a) ||
+      normalize(correctAnswer).includes(userAnswer) && userAnswer.length > 3;
+  } else {
+    // Short answer: check keywords
+    const keywords = JSON.parse(input.dataset.keywords || '[]');
+    const needed = parseInt(input.dataset.needed || '1');
+    let hits = 0;
+    keywords.forEach(kw => { if (userAnswer.includes(kw)) hits++; });
+    isCorrect = hits >= needed;
+  }
+
+  question.dataset.answered = 'true';
+  feedback.classList.add('show');
+  btn.disabled = true;
+
+  if (isCorrect) {
+    input.classList.add('correct');
+    question.classList.add('answered-correct');
+    feedback.classList.add('correct-fb');
+    feedback.textContent = 'Correct!';
+    testCorrect++;
+  } else {
+    input.classList.add('wrong');
+    question.classList.add('answered-wrong');
+    feedback.classList.add('wrong-fb');
+    feedback.innerHTML = `Incorrect. Answer: <strong>${display}</strong>`;
+    testWrong++;
+  }
+
+  document.getElementById('test-correct').textContent = testCorrect;
+  document.getElementById('test-wrong-display').textContent = testWrong > 0 ? `(${testWrong} wrong)` : '';
+  updateMastery();
+
+  // Check if all done
+  const allAnswered = [...document.querySelectorAll('.test-question')].every(q => q.dataset.answered === 'true');
+  if (allAnswered) showResults();
+}
+
+function checkAllAnswers() {
+  document.querySelectorAll('.test-question .check-btn').forEach(btn => {
+    if (!btn.disabled) checkSingle(btn);
+  });
+}
+
+function showResults() {
+  const pct = Math.round((testCorrect / testTotal) * 100);
+  document.getElementById('result-score').textContent = pct + '%';
+  let msg = '';
+  if (pct >= 90) msg = "Excellent! You're ready for this quiz!";
+  else if (pct >= 70) msg = "Good job! Review the ones you missed.";
+  else if (pct >= 50) msg = "Getting there. Focus on the terms you missed.";
+  else msg = "Keep studying! Use the flashcards and browse sections.";
+  document.getElementById('result-msg').textContent = msg;
+  document.getElementById('results-overlay').classList.add('show');
+}
+function closeResults() {
+  document.getElementById('results-overlay').classList.remove('show');
+  generateTest();
+}
+
+// ============ MATCHING ============
+let matchState = { selectedTerm: null, selectedDef: null, matched: 0, total: 0, correct: 0 };
+
+function generateMatching() {
+  matchState = { selectedTerm: null, selectedDef: null, matched: 0, total: 6, correct: 0 };
+  const items = [...allCards].sort(() => Math.random() - 0.5).slice(0, 6);
+  const termsDiv = document.getElementById('match-terms');
+  const defsDiv = document.getElementById('match-defs');
+  termsDiv.innerHTML = '';
+  defsDiv.innerHTML = '';
+  document.getElementById('match-score').textContent = '';
+
+  const shuffledDefs = [...items].sort(() => Math.random() - 0.5);
+
+  items.forEach((item, i) => {
+    const termEl = document.createElement('div');
+    termEl.className = 'match-item';
+    termEl.textContent = item.term;
+    termEl.dataset.key = item.term;
+    termEl.dataset.side = 'term';
+    termEl.onclick = () => selectMatch(termEl);
+    termsDiv.appendChild(termEl);
+  });
+
+  shuffledDefs.forEach((item, i) => {
+    const defEl = document.createElement('div');
+    defEl.className = 'match-item';
+    defEl.textContent = item.def.length > 80 ? item.def.substring(0, 80) + '...' : item.def;
+    defEl.dataset.key = item.term;
+    defEl.dataset.side = 'def';
+    defEl.onclick = () => selectMatch(defEl);
+    defsDiv.appendChild(defEl);
+  });
+}
+
+function selectMatch(el) {
+  if (el.classList.contains('matched-correct')) return;
+  const side = el.dataset.side;
+
+  // Deselect same-side items
+  el.parentElement.querySelectorAll('.match-item').forEach(e => e.classList.remove('selected', 'matched-wrong'));
+  el.classList.add('selected');
+
+  if (side === 'term') matchState.selectedTerm = el;
+  else matchState.selectedDef = el;
+
+  if (matchState.selectedTerm && matchState.selectedDef) {
+    const termKey = matchState.selectedTerm.dataset.key;
+    const defKey = matchState.selectedDef.dataset.key;
+
+    if (termKey === defKey) {
+      matchState.selectedTerm.classList.remove('selected');
+      matchState.selectedDef.classList.remove('selected');
+      matchState.selectedTerm.classList.add('matched-correct');
+      matchState.selectedDef.classList.add('matched-correct');
+      matchState.correct++;
+      matchState.matched++;
+    } else {
+      matchState.selectedTerm.classList.add('matched-wrong');
+      matchState.selectedDef.classList.add('matched-wrong');
+      setTimeout(() => {
+        matchState.selectedTerm?.classList.remove('selected', 'matched-wrong');
+        matchState.selectedDef?.classList.remove('selected', 'matched-wrong');
+        matchState.selectedTerm = null;
+        matchState.selectedDef = null;
+      }, 800);
+      matchState.matched++;
+    }
+
+    document.getElementById('match-score').textContent = `${matchState.correct} / ${matchState.total}`;
+    matchState.selectedTerm = null;
+    matchState.selectedDef = null;
+
+    if (matchState.correct === matchState.total) {
+      document.getElementById('match-score').textContent = 'All matched! Great job!';
+    }
+  }
+}
+
+// ============ MASTERY ============
+function updateMastery() {
+  const total = allCards.length;
+  const pct = Math.round((testCorrect / Math.max(testTotal, 1)) * 100);
+  const ring = document.getElementById('masteryRing');
+  const circumference = 106.8;
+  ring.style.strokeDashoffset = circumference - (circumference * pct / 100);
+  document.getElementById('masteryPct').textContent = pct + '%';
+}
+
+// ============ KEYBOARD SHORTCUTS ============
+document.addEventListener('keydown', (e) => {
+  const active = document.querySelector('.section.active');
+  if (!active) return;
+  if (active.id === 'sec-flashcards') {
+    if (e.code === 'Space') { e.preventDefault(); flipCard(); }
+    if (e.code === 'ArrowRight' || e.code === 'ArrowDown') { e.preventDefault(); nextCard(); }
+    if (e.code === 'ArrowLeft' || e.code === 'ArrowUp') { e.preventDefault(); prevCard(); }
+  }
+});
+
+// ============ INIT ============
+buildFilters('flashcard-filters', filterFlashcards);
+buildFilters('browse-filters', buildBrowse);
+renderFlashcard();
+buildBrowse('all');
+buildTimeline();
+buildQA();
+</script>
+</body>
+</html>
